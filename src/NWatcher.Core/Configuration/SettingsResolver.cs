@@ -1,0 +1,69 @@
+namespace NWatcher.Core.Configuration;
+
+public static class SettingsResolver
+{
+    public static ResolvedMonitorSettings Resolve(MonitorSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var defaults = settings.Defaults ?? throw new SettingsValidationException("defaults is required.");
+
+        ValidatePositive(defaults.PingIntervalSeconds, "defaults.pingIntervalSeconds");
+        ValidatePositive(defaults.TimeoutMilliseconds, "defaults.timeoutMilliseconds");
+        ValidatePositive(defaults.FailureThreshold, "defaults.failureThreshold");
+
+        var resolvedHosts = new List<ResolvedHostSettings>(settings.Hosts.Count);
+        var effectiveIdSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        for (var i = 0; i < settings.Hosts.Count; i++)
+        {
+            var host = settings.Hosts[i];
+            var path = $"hosts[{i}]";
+
+            if (string.IsNullOrWhiteSpace(host.Address))
+            {
+                throw new SettingsValidationException($"{path}.address is required.");
+            }
+
+            var address = host.Address.Trim();
+            var effectiveId = string.IsNullOrWhiteSpace(host.Id) ? address : host.Id.Trim();
+            var displayName = string.IsNullOrWhiteSpace(host.DisplayName) ? address : host.DisplayName.Trim();
+
+            if (!effectiveIdSet.Add(effectiveId))
+            {
+                throw new SettingsValidationException($"Duplicate effective host id detected: {effectiveId}");
+            }
+
+            var pingIntervalSeconds = host.PingIntervalSeconds ?? defaults.PingIntervalSeconds;
+            var timeoutMilliseconds = host.TimeoutMilliseconds ?? defaults.TimeoutMilliseconds;
+            var failureThreshold = host.FailureThreshold ?? defaults.FailureThreshold;
+
+            ValidatePositive(pingIntervalSeconds, $"{path}.pingIntervalSeconds");
+            ValidatePositive(timeoutMilliseconds, $"{path}.timeoutMilliseconds");
+            ValidatePositive(failureThreshold, $"{path}.failureThreshold");
+
+            resolvedHosts.Add(new ResolvedHostSettings(
+                effectiveId,
+                displayName,
+                address,
+                pingIntervalSeconds,
+                timeoutMilliseconds,
+                failureThreshold,
+                host.Enabled));
+        }
+
+        return new ResolvedMonitorSettings(
+            defaults.PingIntervalSeconds,
+            defaults.TimeoutMilliseconds,
+            defaults.FailureThreshold,
+            resolvedHosts);
+    }
+
+    private static void ValidatePositive(int value, string path)
+    {
+        if (value < 1)
+        {
+            throw new SettingsValidationException($"{path} must be greater than 0.");
+        }
+    }
+}

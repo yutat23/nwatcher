@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NWatcher.App/NWatcher.App.csproj" />
+    <Project Path="src/NWatcher.Core/NWatcher.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NWatcher.Core.Tests/NWatcher.Core.Tests.csproj" />
+  </Folder>
+</Solution>
