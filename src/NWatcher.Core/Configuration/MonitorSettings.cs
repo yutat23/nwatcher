@@ -21,6 +21,9 @@ public sealed class DefaultSettings
 
     [JsonPropertyName("failureThreshold")]
     public int FailureThreshold { get; set; } = 3;
+
+    [JsonPropertyName("autoAddDefaultGateway")]
+    public bool AutoAddDefaultGateway { get; set; } = false;
 }
 
 public sealed class HostSettings
