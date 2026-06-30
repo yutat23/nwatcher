@@ -1,15 +1,34 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using NWatcher.Core.Monitoring;
 
 namespace NWatcher.App.ViewModels;
 
-public sealed class StatusWindowViewModel
+public sealed class StatusWindowViewModel : INotifyPropertyChanged
 {
     private readonly Dictionary<string, HostStatusItem> _hostById = new(StringComparer.OrdinalIgnoreCase);
 
     public ObservableCollection<HostStatusItem> Hosts { get; } = [];
 
-    public string GlobalError { get; private set; } = string.Empty;
+    private string _globalError = string.Empty;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string GlobalError
+    {
+        get => _globalError;
+        private set
+        {
+            if (_globalError == value)
+            {
+                return;
+            }
+
+            _globalError = value;
+            OnPropertyChanged();
+        }
+    }
 
     public void AddIfMissing(string effectiveId, string displayName, string address)
     {
@@ -38,5 +57,10 @@ public sealed class StatusWindowViewModel
     public void SetGlobalError(string error)
     {
         GlobalError = error;
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }

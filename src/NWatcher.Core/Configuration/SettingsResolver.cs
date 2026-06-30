@@ -12,6 +12,11 @@ public static class SettingsResolver
         ValidatePositive(defaults.TimeoutMilliseconds, "defaults.timeoutMilliseconds");
         ValidatePositive(defaults.FailureThreshold, "defaults.failureThreshold");
 
+        if (settings.Hosts is null)
+        {
+            throw new SettingsValidationException("hosts is required.");
+        }
+
         var resolvedHosts = new List<ResolvedHostSettings>(settings.Hosts.Count);
         var effectiveIdSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -19,6 +24,11 @@ public static class SettingsResolver
         {
             var host = settings.Hosts[i];
             var path = $"hosts[{i}]";
+
+            if (host is null)
+            {
+                throw new SettingsValidationException($"{path} must not be null.");
+            }
 
             if (string.IsNullOrWhiteSpace(host.Address))
             {

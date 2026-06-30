@@ -8,4 +8,7 @@ public sealed class HostStateChangedEventArgs(HostMonitorSnapshot? previous, Hos
 
     public bool TransitionedToUnhealthy =>
         Current.Status == HostHealthStatus.Unhealthy && Previous?.Status != HostHealthStatus.Unhealthy;
+
+    public bool TransitionedToHealthy =>
+        Current.Status == HostHealthStatus.Healthy && Previous?.Status == HostHealthStatus.Unhealthy;
 }

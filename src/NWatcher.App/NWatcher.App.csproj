@@ -7,6 +7,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Assets\nwatcher.ico</ApplicationIcon>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -19,6 +20,8 @@
     <None Include="nwatcher.settings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <EmbeddedResource Include="Assets\nwatcher.ico" LogicalName="NWatcher.App.Assets.nwatcher.ico" />
+    <Resource Include="Assets\nwatcher-icon.png" />
   </ItemGroup>
 
 </Project>

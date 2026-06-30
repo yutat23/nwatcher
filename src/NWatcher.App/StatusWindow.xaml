@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="NWatcher ステータス"
+        Icon="/NWatcher.App;component/Assets/nwatcher-icon.png"
         Height="420"
         Width="980"
         MinHeight="260"
@@ -14,6 +15,29 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Margin="0,0,0,10"
+                Padding="10"
+                Background="#FDEBEC"
+                BorderBrush="#D92D20"
+                BorderThickness="1"
+                CornerRadius="4">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding GlobalError}" Value="">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <TextBlock Text="{Binding GlobalError}"
+                       Foreground="#B42318"
+                       TextWrapping="Wrap" />
+        </Border>
+
         <DataGrid Grid.Row="1"
                   ItemsSource="{Binding Hosts}"
                   AutoGenerateColumns="False"
@@ -30,6 +54,7 @@
                 <DataGridTextColumn Header="ステータス" Binding="{Binding Status}" Width="90" />
                 <DataGridTextColumn Header="失敗回数" Binding="{Binding ConsecutiveFailures}" Width="60" />
                 <DataGridTextColumn Header="最終成功" Binding="{Binding LastSuccessAt}" Width="120" />
+                <DataGridTextColumn Header="最終確認" Binding="{Binding LastCheckedAt}" Width="120" />
                 <DataGridTextColumn Header="レイテンシ(ms)" Binding="{Binding LastLatencyMs}" Width="90" />
                 <DataGridTextColumn Header="最終エラー" Binding="{Binding LastError}" Width="*" />
             </DataGrid.Columns>

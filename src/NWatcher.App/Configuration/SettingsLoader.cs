@@ -7,80 +7,143 @@ namespace NWatcher.App.Configuration;
 
 public sealed class SettingsLoader
 {
+    private readonly IDefaultGatewayProvider _defaultGatewayProvider;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
     };
 
-    public ResolvedMonitorSettings LoadOrCreateResolved(string path)
+    public SettingsLoader(IDefaultGatewayProvider? defaultGatewayProvider = null)
+    {
+        _defaultGatewayProvider = defaultGatewayProvider ?? new SystemDefaultGatewayProvider();
+    }
+
+    public ResolvedMonitorSettings LoadOrCreateResolved(string path, string? templatePath = null)
     {
         MonitorSettings settings;
 
         if (!File.Exists(path))
         {
-            settings = CreateSampleSettings();
-            var sampleJson = JsonSerializer.Serialize(settings, JsonOptions);
-            File.WriteAllText(path, sampleJson);
+            settings = LoadTemplateOrCreateSample(templatePath);
+            SaveSettings(path, settings);
         }
         else
         {
             using var stream = File.OpenRead(path);
-            settings = JsonSerializer.Deserialize<MonitorSettings>(stream, JsonOptions)
-                ?? throw new SettingsValidationException("Settings file is empty or invalid JSON.");
+            try
+            {
+                settings = JsonSerializer.Deserialize<MonitorSettings>(stream, JsonOptions)
+                    ?? throw new SettingsValidationException("Settings file is empty or invalid JSON.");
+            }
+            catch (JsonException ex)
+            {
+                throw new SettingsValidationException("Settings file contains invalid JSON.", ex);
+            }
         }
 
-        // デフォルトゲートウェイの自動追加処理
-        if (settings.Defaults?.AutoAddDefaultGateway == true)
+        var resolved = SettingsResolver.Resolve(settings);
+        if (settings.Defaults?.AutoAddDefaultGateway != true)
         {
-            var gateways = NetworkGatewayHelper.GetAllGatewayAddresses();
-            var hasChanges = false;
-
-            foreach (var gateway in gateways)
-            {
-                // 既存のHostsに同じIPアドレスが存在するか確認
-                var exists = settings.Hosts.Any(h => 
-                    !string.IsNullOrWhiteSpace(h.Address) && 
-                    h.Address.Trim().Equals(gateway.IpAddress, StringComparison.OrdinalIgnoreCase));
-
-                if (!exists)
-                {
-                    // ゲートウェイを追加
-                    // IDは一意になるように、インターフェース名を含める
-                    var gatewayId = gateways.Count > 1 
-                        ? $"auto-gateway-{gateway.InterfaceName.Replace(" ", "-").ToLowerInvariant()}"
-                        : "auto-gateway";
-                    
-                    var displayName = gateways.Count > 1
-                        ? $"デフォルトゲートウェイ ({gateway.InterfaceName})"
-                        : "デフォルトゲートウェイ";
-
-                    settings.Hosts.Add(new HostSettings
-                    {
-                        Id = gatewayId,
-                        DisplayName = displayName,
-                        Address = gateway.IpAddress,
-                        Enabled = true,
-                    });
-
-                    hasChanges = true;
-                }
-            }
-
-            // 変更があった場合、設定ファイルに保存
-            if (hasChanges)
-            {
-                SaveSettings(path, settings);
-            }
+            return resolved;
         }
 
-        return SettingsResolver.Resolve(settings);
+        var gateway = _defaultGatewayProvider.GetDefaultGateway();
+        if (gateway is null || resolved.Hosts.Any(host =>
+                host.Address.Equals(gateway.IpAddress, StringComparison.OrdinalIgnoreCase)))
+        {
+            return resolved;
+        }
+
+        var effectiveId = CreateUniqueGatewayId(resolved.Hosts);
+        var gatewayHost = new ResolvedHostSettings(
+            effectiveId,
+            $"デフォルトゲートウェイ ({gateway.InterfaceName})",
+            gateway.IpAddress,
+            resolved.DefaultPingIntervalSeconds,
+            resolved.DefaultTimeoutMilliseconds,
+            resolved.DefaultFailureThreshold,
+            true);
+
+        return resolved with { Hosts = [.. resolved.Hosts, gatewayHost] };
     }
 
-    public void SaveSettings(string path, MonitorSettings settings)
+    public static void SaveSettings(string path, MonitorSettings settings)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(settings);
+
         var json = JsonSerializer.Serialize(settings, JsonOptions);
-        File.WriteAllText(path, json);
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        Directory.CreateDirectory(directory);
+
+        var temporaryPath = Path.Combine(directory, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            File.WriteAllText(temporaryPath, json);
+            File.Move(temporaryPath, path, true);
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(temporaryPath);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    private static MonitorSettings LoadTemplateOrCreateSample(string? templatePath)
+    {
+        if (string.IsNullOrWhiteSpace(templatePath) || !File.Exists(templatePath))
+        {
+            return CreateSampleSettings();
+        }
+
+        try
+        {
+            using var stream = File.OpenRead(templatePath);
+            var settings = JsonSerializer.Deserialize<MonitorSettings>(stream, JsonOptions)
+                ?? throw new SettingsValidationException("Settings template is empty or invalid JSON.");
+            RemoveLegacyGeneratedGateways(settings);
+            return settings;
+        }
+        catch (JsonException ex)
+        {
+            throw new SettingsValidationException("Settings template contains invalid JSON.", ex);
+        }
+    }
+
+    private static void RemoveLegacyGeneratedGateways(MonitorSettings settings)
+    {
+        settings.Hosts?.RemoveAll(host =>
+            host is not null &&
+            host.Id?.StartsWith("auto-gateway", StringComparison.OrdinalIgnoreCase) == true &&
+            host.DisplayName?.StartsWith("デフォルトゲートウェイ", StringComparison.Ordinal) == true);
+    }
+
+    private static string CreateUniqueGatewayId(IReadOnlyList<ResolvedHostSettings> hosts)
+    {
+        const string baseId = "auto-gateway";
+        var ids = hosts.Select(host => host.EffectiveId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!ids.Contains(baseId))
+        {
+            return baseId;
+        }
+
+        var suffix = 2;
+        while (ids.Contains($"{baseId}-{suffix}"))
+        {
+            suffix++;
+        }
+
+        return $"{baseId}-{suffix}";
     }
 
     private static MonitorSettings CreateSampleSettings() => new()
@@ -90,16 +153,10 @@ public sealed class SettingsLoader
             PingIntervalSeconds = 30,
             TimeoutMilliseconds = 1000,
             FailureThreshold = 3,
+            AutoAddDefaultGateway = true,
         },
         Hosts =
         [
-            new HostSettings
-            {
-                Id = "gateway",
-                DisplayName = "Local Gateway",
-                Address = "192.168.1.1",
-                Enabled = true,
-            },
             new HostSettings
             {
                 Id = "dns-google",

@@ -21,9 +21,10 @@ public sealed class HostStateTracker(ResolvedHostSettings host)
         else
         {
             _consecutiveFailures++;
-            _status = _consecutiveFailures >= host.FailureThreshold
-                ? HostHealthStatus.Unhealthy
-                : HostHealthStatus.Healthy;
+            if (_consecutiveFailures >= host.FailureThreshold)
+            {
+                _status = HostHealthStatus.Unhealthy;
+            }
         }
 
         return new HostMonitorSnapshot(

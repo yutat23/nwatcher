@@ -17,6 +17,13 @@ public sealed class ToastNotifier : IToastNotifier
         ShowToast("NWatcher Startup Error", message);
     }
 
+    public void NotifyHostRecovered(HostMonitorSnapshot snapshot)
+    {
+        var title = "NWatcher: ネットワークが復旧しました";
+        var message = $"{snapshot.DisplayName} ({snapshot.Address}) 疎通確認成功";
+        ShowToast(title, message);
+    }
+
     private static void ShowToast(string title, string message)
     {
         try

@@ -83,4 +83,32 @@ public class SettingsResolverTests
 
         Assert.Throws<SettingsValidationException>(() => SettingsResolver.Resolve(settings));
     }
+
+    [Fact]
+    public void Resolve_ThrowsValidationErrorWhenHostsIsNull()
+    {
+        var settings = new MonitorSettings
+        {
+            Defaults = new DefaultSettings(),
+            Hosts = null!,
+        };
+
+        var exception = Assert.Throws<SettingsValidationException>(() => SettingsResolver.Resolve(settings));
+
+        Assert.Contains("hosts", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Resolve_ThrowsValidationErrorWhenHostEntryIsNull()
+    {
+        var settings = new MonitorSettings
+        {
+            Defaults = new DefaultSettings(),
+            Hosts = [null!],
+        };
+
+        var exception = Assert.Throws<SettingsValidationException>(() => SettingsResolver.Resolve(settings));
+
+        Assert.Contains("hosts[0]", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
 }

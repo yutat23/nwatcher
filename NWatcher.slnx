@@ -4,6 +4,7 @@
     <Project Path="src/NWatcher.Core/NWatcher.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/NWatcher.App.Tests/NWatcher.App.Tests.csproj" />
     <Project Path="tests/NWatcher.Core.Tests/NWatcher.Core.Tests.csproj" />
   </Folder>
 </Solution>

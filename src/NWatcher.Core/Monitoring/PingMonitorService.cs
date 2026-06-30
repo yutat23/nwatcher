@@ -3,57 +3,116 @@ using NWatcher.Core.Configuration;
 
 namespace NWatcher.Core.Monitoring;
 
-public sealed class PingMonitorService(ResolvedMonitorSettings settings, IPingClient pingClient)
+public sealed class PingMonitorService(
+    ResolvedMonitorSettings settings,
+    IPingClient pingClient,
+    TimeProvider? timeProvider = null) : IAsyncDisposable
 {
     private readonly ConcurrentDictionary<string, HostMonitorSnapshot> _snapshots = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Task> _runningTasks = [];
+    private readonly object _lifecycleSync = new();
     private CancellationTokenSource? _cts;
+    private Task? _stopTask;
 
     public event EventHandler<HostStateChangedEventArgs>? HostStateChanged;
+
+    public event EventHandler<HostMonitoringErrorEventArgs>? MonitoringError;
 
     public IReadOnlyCollection<HostMonitorSnapshot> GetSnapshots() => _snapshots.Values.ToList();
 
     public void Start()
     {
-        if (_cts is not null)
+        lock (_lifecycleSync)
         {
-            return;
-        }
-
-        _cts = new CancellationTokenSource();
-
-        foreach (var host in settings.Hosts.Where(h => h.Enabled))
-        {
-            var worker = new HostMonitorWorker(host, pingClient, (previous, current) =>
+            if (_cts is not null || _stopTask is { IsCompleted: false })
             {
-                _snapshots[current.EffectiveId] = current;
-                HostStateChanged?.Invoke(this, new HostStateChangedEventArgs(previous, current));
-            });
+                return;
+            }
 
-            _runningTasks.Add(Task.Run(async () =>
+            _cts = new CancellationTokenSource();
+            var cancellationToken = _cts.Token;
+
+            foreach (var host in settings.Hosts.Where(h => h.Enabled))
             {
-                try
+                var worker = new HostMonitorWorker(host, pingClient, (previous, current) =>
                 {
-                    await worker.RunAsync(_cts.Token);
-                }
-                catch (OperationCanceledException)
+                    _snapshots[current.EffectiveId] = current;
+                    try
+                    {
+                        HostStateChanged?.Invoke(this, new HostStateChangedEventArgs(previous, current));
+                    }
+                    catch (Exception ex)
+                    {
+                        RaiseMonitoringError(host, ex);
+                    }
+                }, timeProvider);
+
+                _runningTasks.Add(Task.Run(async () =>
                 {
-                }
-            }));
+                    try
+                    {
+                        await worker.RunAsync(cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                    }
+                    catch (Exception ex)
+                    {
+                        RaiseMonitoringError(host, ex);
+                    }
+                }));
+            }
         }
     }
 
-    public async Task StopAsync()
+    public Task StopAsync()
     {
-        if (_cts is null)
+        lock (_lifecycleSync)
         {
-            return;
-        }
+            if (_cts is null)
+            {
+                return _stopTask ?? Task.CompletedTask;
+            }
 
-        _cts.Cancel();
-        await Task.WhenAll(_runningTasks);
-        _runningTasks.Clear();
-        _cts.Dispose();
-        _cts = null;
+            var cancellationTokenSource = _cts;
+            var runningTasks = _runningTasks.ToArray();
+            _cts = null;
+            _runningTasks.Clear();
+            _stopTask = StopCoreAsync(cancellationTokenSource, runningTasks);
+            return _stopTask;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync();
+        GC.SuppressFinalize(this);
+    }
+
+    private static async Task StopCoreAsync(
+        CancellationTokenSource cancellationTokenSource,
+        IReadOnlyCollection<Task> runningTasks)
+    {
+        cancellationTokenSource.Cancel();
+        try
+        {
+            await Task.WhenAll(runningTasks);
+        }
+        finally
+        {
+            cancellationTokenSource.Dispose();
+        }
+    }
+
+    private void RaiseMonitoringError(ResolvedHostSettings host, Exception exception)
+    {
+        try
+        {
+            MonitoringError?.Invoke(this, new HostMonitoringErrorEventArgs(host, exception));
+        }
+        catch
+        {
+            // Error observers must not terminate monitoring workers.
+        }
     }
 }

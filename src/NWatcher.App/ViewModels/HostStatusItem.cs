@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using NWatcher.Core.Monitoring;
 
@@ -14,6 +15,7 @@ public sealed class HostStatusItem : INotifyPropertyChanged
     public string LastSuccessAt { get; private set; }
     public string LastLatencyMs { get; private set; }
     public string LastError { get; private set; }
+    public string LastCheckedAt { get; private set; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -26,6 +28,7 @@ public sealed class HostStatusItem : INotifyPropertyChanged
         LastSuccessAt = "-";
         LastLatencyMs = "-";
         LastError = "-";
+        LastCheckedAt = "-";
     }
 
     public void Apply(HostMonitorSnapshot snapshot)
@@ -35,9 +38,10 @@ public sealed class HostStatusItem : INotifyPropertyChanged
         Address = snapshot.Address;
         Status = snapshot.Status.ToString();
         ConsecutiveFailures = snapshot.ConsecutiveFailures;
-        LastSuccessAt = snapshot.LastSuccessAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-";
-        LastLatencyMs = snapshot.LastLatencyMs?.ToString() ?? "-";
+        LastSuccessAt = snapshot.LastSuccessAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture) ?? "-";
+        LastLatencyMs = snapshot.LastLatencyMs?.ToString(CultureInfo.CurrentCulture) ?? "-";
         LastError = snapshot.LastError ?? "-";
+        LastCheckedAt = snapshot.LastCheckedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture);
 
         NotifyAll();
     }
@@ -52,6 +56,7 @@ public sealed class HostStatusItem : INotifyPropertyChanged
         OnPropertyChanged(nameof(LastSuccessAt));
         OnPropertyChanged(nameof(LastLatencyMs));
         OnPropertyChanged(nameof(LastError));
+        OnPropertyChanged(nameof(LastCheckedAt));
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
