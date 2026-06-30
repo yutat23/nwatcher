@@ -27,6 +27,9 @@ public sealed class SettingsLoaderTests : IDisposable
         var gateway = Assert.Single(resolved.Hosts);
         Assert.Equal("192.168.2.1", gateway.Address);
         Assert.Equal("auto-gateway", gateway.EffectiveId);
+        Assert.True(gateway.Notifications.Toast);
+        Assert.True(gateway.Notifications.AlertWindow);
+        Assert.True(gateway.Notifications.RecoveryToast);
         Assert.Equal(before, after);
     }
 

@@ -111,4 +111,60 @@ public class SettingsResolverTests
 
         Assert.Contains("hosts[0]", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void Resolve_AppliesNotificationDefaultsAndHostOverrides()
+    {
+        var settings = new MonitorSettings
+        {
+            Defaults = new DefaultSettings
+            {
+                Notifications = new NotificationSettings
+                {
+                    Toast = false,
+                    AlertWindow = true,
+                    RecoveryToast = false,
+                },
+            },
+            Hosts =
+            [
+                new HostSettings
+                {
+                    Address = "8.8.8.8",
+                    Notifications = new HostNotificationSettings
+                    {
+                        Toast = true,
+                    },
+                },
+            ],
+        };
+
+        var host = Assert.Single(SettingsResolver.Resolve(settings).Hosts);
+
+        Assert.True(host.Notifications.Toast);
+        Assert.True(host.Notifications.AlertWindow);
+        Assert.False(host.Notifications.RecoveryToast);
+    }
+
+    [Fact]
+    public void Resolve_PartialGatewayNotificationSettingsKeepCriticalDefaults()
+    {
+        var settings = new MonitorSettings
+        {
+            Defaults = new DefaultSettings
+            {
+                DefaultGatewayNotifications = new NotificationSettings
+                {
+                    Toast = false,
+                },
+            },
+            Hosts = [],
+        };
+
+        var resolved = SettingsResolver.Resolve(settings).DefaultGatewayNotifications;
+
+        Assert.False(resolved.Toast);
+        Assert.True(resolved.AlertWindow);
+        Assert.True(resolved.RecoveryToast);
+    }
 }

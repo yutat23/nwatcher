@@ -12,6 +12,13 @@ public static class SettingsResolver
         ValidatePositive(defaults.TimeoutMilliseconds, "defaults.timeoutMilliseconds");
         ValidatePositive(defaults.FailureThreshold, "defaults.failureThreshold");
 
+        var defaultNotifications = ResolveNotifications(
+            defaults.Notifications,
+            new ResolvedNotificationSettings(true, false, true));
+        var defaultGatewayNotifications = ResolveNotifications(
+            defaults.DefaultGatewayNotifications,
+            new ResolvedNotificationSettings(true, true, true));
+
         if (settings.Hosts is null)
         {
             throw new SettingsValidationException("hosts is required.");
@@ -47,6 +54,7 @@ public static class SettingsResolver
             var pingIntervalSeconds = host.PingIntervalSeconds ?? defaults.PingIntervalSeconds;
             var timeoutMilliseconds = host.TimeoutMilliseconds ?? defaults.TimeoutMilliseconds;
             var failureThreshold = host.FailureThreshold ?? defaults.FailureThreshold;
+            var notifications = ResolveNotifications(host.Notifications, defaultNotifications);
 
             ValidatePositive(pingIntervalSeconds, $"{path}.pingIntervalSeconds");
             ValidatePositive(timeoutMilliseconds, $"{path}.timeoutMilliseconds");
@@ -59,15 +67,42 @@ public static class SettingsResolver
                 pingIntervalSeconds,
                 timeoutMilliseconds,
                 failureThreshold,
-                host.Enabled));
+                host.Enabled)
+            {
+                Notifications = notifications,
+            });
         }
 
         return new ResolvedMonitorSettings(
             defaults.PingIntervalSeconds,
             defaults.TimeoutMilliseconds,
             defaults.FailureThreshold,
-            resolvedHosts);
+            resolvedHosts)
+        {
+            DefaultNotifications = defaultNotifications,
+            DefaultGatewayNotifications = defaultGatewayNotifications,
+        };
     }
+
+    private static ResolvedNotificationSettings ResolveNotifications(
+        NotificationSettings? settings,
+        ResolvedNotificationSettings fallback) =>
+        settings is null
+            ? fallback
+            : new ResolvedNotificationSettings(
+                settings.Toast ?? fallback.Toast,
+                settings.AlertWindow ?? fallback.AlertWindow,
+                settings.RecoveryToast ?? fallback.RecoveryToast);
+
+    private static ResolvedNotificationSettings ResolveNotifications(
+        HostNotificationSettings? settings,
+        ResolvedNotificationSettings fallback) =>
+        settings is null
+            ? fallback
+            : new ResolvedNotificationSettings(
+                settings.Toast ?? fallback.Toast,
+                settings.AlertWindow ?? fallback.AlertWindow,
+                settings.RecoveryToast ?? fallback.RecoveryToast);
 
     private static void ValidatePositive(int value, string path)
     {

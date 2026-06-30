@@ -24,6 +24,39 @@ public sealed class DefaultSettings
 
     [JsonPropertyName("autoAddDefaultGateway")]
     public bool AutoAddDefaultGateway { get; set; } = false;
+
+    [JsonPropertyName("notifications")]
+    public NotificationSettings Notifications { get; set; } = new();
+
+    [JsonPropertyName("defaultGatewayNotifications")]
+    public NotificationSettings DefaultGatewayNotifications { get; set; } = new()
+    {
+        AlertWindow = true,
+    };
+}
+
+public sealed class NotificationSettings
+{
+    [JsonPropertyName("toast")]
+    public bool? Toast { get; set; }
+
+    [JsonPropertyName("alertWindow")]
+    public bool? AlertWindow { get; set; }
+
+    [JsonPropertyName("recoveryToast")]
+    public bool? RecoveryToast { get; set; }
+}
+
+public sealed class HostNotificationSettings
+{
+    [JsonPropertyName("toast")]
+    public bool? Toast { get; set; }
+
+    [JsonPropertyName("alertWindow")]
+    public bool? AlertWindow { get; set; }
+
+    [JsonPropertyName("recoveryToast")]
+    public bool? RecoveryToast { get; set; }
 }
 
 public sealed class HostSettings
@@ -48,13 +81,26 @@ public sealed class HostSettings
 
     [JsonPropertyName("enabled")]
     public bool Enabled { get; set; } = true;
+
+    [JsonPropertyName("notifications")]
+    public HostNotificationSettings? Notifications { get; set; }
 }
+
+public sealed record ResolvedNotificationSettings(
+    bool Toast,
+    bool AlertWindow,
+    bool RecoveryToast);
 
 public sealed record ResolvedMonitorSettings(
     int DefaultPingIntervalSeconds,
     int DefaultTimeoutMilliseconds,
     int DefaultFailureThreshold,
-    IReadOnlyList<ResolvedHostSettings> Hosts);
+    IReadOnlyList<ResolvedHostSettings> Hosts)
+{
+    public ResolvedNotificationSettings DefaultNotifications { get; init; } = new(true, false, true);
+
+    public ResolvedNotificationSettings DefaultGatewayNotifications { get; init; } = new(true, true, true);
+}
 
 public sealed record ResolvedHostSettings(
     string EffectiveId,
@@ -63,4 +109,7 @@ public sealed record ResolvedHostSettings(
     int PingIntervalSeconds,
     int TimeoutMilliseconds,
     int FailureThreshold,
-    bool Enabled);
+    bool Enabled)
+{
+    public ResolvedNotificationSettings Notifications { get; init; } = new(true, false, true);
+}

@@ -17,6 +17,10 @@ public partial class App : System.Windows.Application, IDisposable
     private StatusWindow? _statusWindow;
     private StatusWindowViewModel? _statusWindowViewModel;
     private ToastNotifier? _toastNotifier;
+    private PersistentAlertPresenter? _persistentAlertPresenter;
+    private NotificationCoordinator? _notificationCoordinator;
+    private Dictionary<string, ResolvedNotificationSettings> _notificationSettingsByHostId =
+        new Dictionary<string, ResolvedNotificationSettings>(StringComparer.OrdinalIgnoreCase);
     private AppLogger? _logger;
     private bool _isShuttingDown;
 
@@ -48,6 +52,12 @@ public partial class App : System.Windows.Application, IDisposable
         {
             var loader = new SettingsLoader();
             var settings = loader.LoadOrCreateResolved(settingsPath, settingsTemplatePath);
+            _persistentAlertPresenter = new PersistentAlertPresenter(ShowStatusWindow);
+            _notificationCoordinator = new NotificationCoordinator(_toastNotifier, _persistentAlertPresenter);
+            _notificationSettingsByHostId = settings.Hosts.ToDictionary(
+                host => host.EffectiveId,
+                host => host.Notifications,
+                StringComparer.OrdinalIgnoreCase);
             _monitorService = new PingMonitorService(settings, new SystemPingClient());
             _monitorService.HostStateChanged += OnHostStateChanged;
             _monitorService.MonitoringError += OnMonitoringError;
@@ -92,6 +102,8 @@ public partial class App : System.Windows.Application, IDisposable
     {
         _trayController?.Dispose();
         _trayController = null;
+        _persistentAlertPresenter?.Dispose();
+        _persistentAlertPresenter = null;
         GC.SuppressFinalize(this);
     }
 
@@ -154,13 +166,9 @@ public partial class App : System.Windows.Application, IDisposable
 
             _statusWindowViewModel?.Upsert(e.Current);
 
-            if (e.TransitionedToUnhealthy)
+            if (_notificationSettingsByHostId.TryGetValue(e.Current.EffectiveId, out var settings))
             {
-                _toastNotifier?.NotifyHostDown(e.Current);
-            }
-            else if (e.TransitionedToHealthy)
-            {
-                _toastNotifier?.NotifyHostRecovered(e.Current);
+                _notificationCoordinator?.HandleStateChanged(e, settings);
             }
         });
     }

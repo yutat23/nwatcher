@@ -3,7 +3,17 @@
     "pingIntervalSeconds": 30,
     "timeoutMilliseconds": 1000,
     "failureThreshold": 3,
-    "autoAddDefaultGateway": true
+    "autoAddDefaultGateway": true,
+    "notifications": {
+      "toast": true,
+      "alertWindow": false,
+      "recoveryToast": true
+    },
+    "defaultGatewayNotifications": {
+      "toast": true,
+      "alertWindow": true,
+      "recoveryToast": true
+    }
   },
   "hosts": [
     {

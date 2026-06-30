@@ -1,0 +1,72 @@
+<Window x:Class="NWatcher.App.PersistentAlertWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NWatcher ネットワークアラート"
+        Icon="/NWatcher.App;component/Assets/nwatcher-icon.png"
+        Width="820"
+        Height="360"
+        MinWidth="680"
+        MinHeight="280"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="True"
+        Topmost="True">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Margin="0,0,0,12"
+                Padding="12"
+                Background="#FDEBEC"
+                BorderBrush="#D92D20"
+                BorderThickness="1"
+                CornerRadius="4">
+            <StackPanel>
+                <TextBlock FontSize="18"
+                           FontWeight="SemiBold"
+                           Foreground="#B42318"
+                           Text="ネットワーク異常を検出しました" />
+                <TextBlock Margin="0,4,0,0"
+                           Foreground="#7A271A"
+                           Text="この画面は確認するまで自動では閉じません。復旧した項目も確認用に残ります。"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <DataGrid Grid.Row="1"
+                  ItemsSource="{Binding Alerts}"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  CanUserAddRows="False"
+                  HeadersVisibility="Column"
+                  RowHeaderWidth="0">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="表示名" Binding="{Binding DisplayName}" Width="150" />
+                <DataGridTextColumn Header="アドレス" Binding="{Binding Address}" Width="110" />
+                <DataGridTextColumn Header="状態" Binding="{Binding Status}" Width="80" />
+                <DataGridTextColumn Header="検出日時" Binding="{Binding DetectedAt}" Width="135" />
+                <DataGridTextColumn Header="復旧日時" Binding="{Binding RecoveredAt}" Width="135" />
+                <DataGridTextColumn Header="最終エラー" Binding="{Binding LastError}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <StackPanel Grid.Row="2"
+                    Margin="0,12,0,0"
+                    HorizontalAlignment="Right"
+                    Orientation="Horizontal">
+            <Button MinWidth="130"
+                    Margin="0,0,8,0"
+                    Padding="12,6"
+                    Click="OpenStatus_Click"
+                    Content="状態画面を開く" />
+            <Button MinWidth="130"
+                    Padding="12,6"
+                    Click="AcknowledgeAll_Click"
+                    Content="確認して閉じる"
+                    IsDefault="True" />
+        </StackPanel>
+    </Grid>
+</Window>

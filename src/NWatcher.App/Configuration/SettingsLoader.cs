@@ -64,7 +64,10 @@ public sealed class SettingsLoader
             resolved.DefaultPingIntervalSeconds,
             resolved.DefaultTimeoutMilliseconds,
             resolved.DefaultFailureThreshold,
-            true);
+            true)
+        {
+            Notifications = resolved.DefaultGatewayNotifications,
+        };
 
         return resolved with { Hosts = [.. resolved.Hosts, gatewayHost] };
     }
@@ -154,6 +157,18 @@ public sealed class SettingsLoader
             TimeoutMilliseconds = 1000,
             FailureThreshold = 3,
             AutoAddDefaultGateway = true,
+            Notifications = new NotificationSettings
+            {
+                Toast = true,
+                AlertWindow = false,
+                RecoveryToast = true,
+            },
+            DefaultGatewayNotifications = new NotificationSettings
+            {
+                Toast = true,
+                AlertWindow = true,
+                RecoveryToast = true,
+            },
         },
         Hosts =
         [

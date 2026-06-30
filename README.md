@@ -40,7 +40,17 @@ dotnet run --project src/NWatcher.App/NWatcher.App.csproj
     "pingIntervalSeconds": 30,
     "timeoutMilliseconds": 1000,
     "failureThreshold": 3,
-    "autoAddDefaultGateway": true
+    "autoAddDefaultGateway": true,
+    "notifications": {
+      "toast": true,
+      "alertWindow": false,
+      "recoveryToast": true
+    },
+    "defaultGatewayNotifications": {
+      "toast": true,
+      "alertWindow": true,
+      "recoveryToast": true
+    }
   },
   "hosts": [
     {
@@ -50,7 +60,12 @@ dotnet run --project src/NWatcher.App/NWatcher.App.csproj
       "pingIntervalSeconds": 10,
       "timeoutMilliseconds": null,
       "failureThreshold": 2,
-      "enabled": true
+      "enabled": true,
+      "notifications": {
+        "toast": true,
+        "alertWindow": false,
+        "recoveryToast": true
+      }
     }
   ]
 }
@@ -59,6 +74,16 @@ dotnet run --project src/NWatcher.App/NWatcher.App.csproj
 各ホストの`pingIntervalSeconds`、`timeoutMilliseconds`、`failureThreshold`が`null`または省略された場合は、`defaults`の値を使用します。すべての時間・回数は1以上である必要があります。`id`は大文字小文字を区別せず一意でなければなりません。
 
 `autoAddDefaultGateway`が`true`の場合、Windowsが選択した現在のIPv4デフォルトルートを起動時に監視対象へ追加します。検出結果は設定ファイルへ保存しないため、ネットワーク変更後は再起動することで新しい経路へ追従します。同じアドレスが`hosts`にある場合は重複追加しません。
+
+### 通知設定
+
+`notifications`では通常ホストの既定値を、`defaultGatewayNotifications`では自動追加Gatewayの通知を設定します。各ホストの`notifications`は指定した項目だけを上書きし、省略した項目は`defaults.notifications`を継承します。
+
+- `toast`: 障害発生時にWindowsトースト通知を表示
+- `alertWindow`: 確認するまで閉じない永続アラート画面へ追加
+- `recoveryToast`: 障害状態から復旧した時にトースト通知を表示
+
+永続アラート画面は複数ホストの障害を一覧表示します。確認前に復旧した項目も「復旧済み」として残り、「確認して閉じる」またはウィンドウの閉じるボタンで確認済みになります。
 
 ## 状態判定
 
